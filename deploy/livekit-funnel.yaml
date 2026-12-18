@@ -1,0 +1,31 @@
+# LiveKit for a Tailscale Funnel deployment. Funnel terminates TLS on the public
+# TURN endpoint and forwards plaintext TURN/TCP to tls_port below. This is why
+# external_tls and proxy_protocol are enabled and no certificate is mounted here.
+port: 7880
+key_file: /etc/livekit/keys.yaml
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: false
+room:
+  auto_create: false
+  empty_timeout: 30
+  departure_timeout: 10
+  max_participants: 4
+turn:
+  enabled: true
+  domain: REPLACE_WITH_TURN_DOMAIN
+  tls_port: REPLACE_WITH_TURN_PORT
+  external_tls: true
+  proxy_protocol: true
+  proxy_protocol_trusted_cidrs:
+    - 127.0.0.0/8
+    - ::1/128
+  ttl_seconds: 300
+webhook:
+  api_key: REPLACE_WITH_LIVEKIT_API_KEY
+  urls:
+    - http://relay:8080/v1/livekit/webhook
+logging:
+  level: info

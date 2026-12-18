@@ -22,6 +22,9 @@ First choose where the relay runs:
 Already running Caddy, Traefik, nginx or Coolify on your server? Use option A with
 [an existing reverse proxy](#behind-an-existing-reverse-proxy-with-calls).
 
+Want the phone to work without joining your tailnet, but do not want a VPS or
+router port forwarding? See the experimental [Tailscale Funnel deployment](tailscale-funnel.md).
+
 ## 1. Firebase: what wakes the phone (5 minutes, free)
 
 A locked phone, or one where the app is closed, only rings if a push notification wakes

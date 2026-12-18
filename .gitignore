@@ -25,6 +25,7 @@ uv.lock.bak
 .env.*
 !.env.example
 !.env.local.example
+!.env.funnel.example
 service-account*.json
 *-firebase-adminsdk-*.json
 

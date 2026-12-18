@@ -1,0 +1,99 @@
+# AgentRing on a home computer, reachable from phones that are NOT connected to
+# Tailscale. Tailscale Funnel provides the public HTTPS and TURN/TLS entry points:
+#
+#   https://<AGENTRING_FUNNEL_HOST>:443 -> 127.0.0.1:8096 -> funnel-proxy
+#   turns:<AGENTRING_FUNNEL_HOST>:10000 -> 127.0.0.1:10000 -> LiveKit TURN
+#
+# Funnel is TCP-only. LiveKit therefore advertises authenticated TURN/TLS instead
+# of relying on its normal public UDP media range. This is a compatibility path,
+# not a substitute for a public UDP deployment when lowest latency is required.
+
+services:
+  relay:
+    build: ../relay
+    image: ${AGENTRING_RELAY_IMAGE:-agentring-relay:local}
+    restart: unless-stopped
+    depends_on:
+      livekit-init:
+        condition: service_completed_successfully
+    environment:
+      AGENTRING_PUBLIC_URL: https://${AGENTRING_FUNNEL_HOST:?set AGENTRING_FUNNEL_HOST in .env.funnel}
+      AGENTRING_TRUSTED_PROXIES: "1"
+      AGENTRING_AGENT_NAME: ${AGENTRING_AGENT_NAME:-Agent}
+      AGENTRING_API_KEY: ${AGENTRING_API_KEY:-}
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
+      FCM_GOOGLE_SERVICES_FILE: ${FCM_GOOGLE_SERVICES_FILE:-}
+      LIVEKIT_URL: wss://${AGENTRING_FUNNEL_HOST}
+      LIVEKIT_API_URL: http://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-agentring}
+      LIVEKIT_API_SECRET_FILE: /livekit/livekit-api-secret
+    volumes:
+      - relay-data:/data
+      - ./secrets:/secrets:ro
+      - relay-livekit:/livekit:ro
+    expose: ["8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+
+  livekit:
+    image: livekit/livekit-server:v1.13.10@sha256:89ca9ce0791e18d6e03bf6e2c49ceb27e1c754eae8bd50c989386c1a5963791a
+    restart: unless-stopped
+    depends_on:
+      livekit-init:
+        condition: service_completed_successfully
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    volumes:
+      - livekit-config:/etc/livekit:ro
+    expose: ["7880"]
+    ports:
+      - "127.0.0.1:${AGENTRING_TURN_PORT:-10000}:${AGENTRING_TURN_PORT:-10000}/tcp"
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 512
+
+  livekit-init:
+    image: caddy:2.11.6@sha256:3422ce6de165df66534f9b9ba50efaf457114ec961763cc52f5dbdaac2972d73
+    restart: "no"
+    entrypoint: ["/bin/sh", "/in/livekit-init.sh"]
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-agentring}
+      LIVEKIT_USE_EXTERNAL_IP: "false"
+      LIVEKIT_TURN_DOMAIN: ${AGENTRING_FUNNEL_HOST}
+      LIVEKIT_TURN_PORT: ${AGENTRING_TURN_PORT:-10000}
+    volumes:
+      - ./livekit-init.sh:/in/livekit-init.sh:ro
+      - ./livekit-funnel.yaml:/in/livekit.yaml:ro
+      - relay-livekit:/out/relay
+      - livekit-config:/out/livekit
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+
+  funnel-proxy:
+    image: caddy:2.11.6@sha256:3422ce6de165df66534f9b9ba50efaf457114ec961763cc52f5dbdaac2972d73
+    restart: unless-stopped
+    depends_on: [relay, livekit]
+    ports:
+      - "127.0.0.1:${AGENTRING_FUNNEL_BACKEND_PORT:-8096}:80"
+    volumes:
+      - ./Caddyfile.funnel:/etc/caddy/Caddyfile:ro
+    read_only: true
+    tmpfs: [/data, /config, /tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+
+volumes:
+  relay-data:
+  relay-livekit:
+  livekit-config:
