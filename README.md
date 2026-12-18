@@ -25,6 +25,20 @@ calls the locked phone, you decide, it carries on. The phone is a screen recordi
 audio (the ringtone was added), the terminal is redrawn from Claude Code's output, and only the waits were cut. Silent
 version: [demo.gif](docs/media/demo.gif).*
 
+## New in this fork: phone anywhere, no VPS
+
+Run AgentRing on a home computer while the phone uses ordinary Wi-Fi or mobile
+data — without putting the phone on your tailnet, buying a domain, forwarding
+router ports or paying for a VPS.
+
+The experimental [Tailscale Funnel deployment](docs/tailscale-funnel.md) publishes
+the authenticated relay and LiveKit signalling over HTTPS, then carries call audio
+through authenticated TURN/TLS. The host remains connected to Tailscale; the phone
+does not need Tailscale at all.
+
+It is free and fully self-hosted, with one trade-off: Funnel is TCP-only, so calls
+can have more latency than a normal public UDP deployment.
+
 ## Try it in five minutes
 
 With the hosted version there is no server, Firebase project or voice AI key to set up.
@@ -123,6 +137,9 @@ installing the other. The full
 tutorial, step by step for both options and with a troubleshooting table:
 **[docs/setup.md](docs/setup.md)**. If the phone doesn't ring when locked, it's usually the
 vendor's battery saver: [docs/troubleshooting-oem.md](docs/troubleshooting-oem.md).
+
+For the no-VPS, no-phone-VPN route, follow the dedicated
+**[Tailscale Funnel guide](docs/tailscale-funnel.md)** instead.
 
 ## How it works
 
