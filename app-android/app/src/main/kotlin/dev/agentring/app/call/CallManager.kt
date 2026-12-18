@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +90,7 @@ sealed interface CallUi {
 class CallManager(private val context: Context) : TelecomBridge.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ringer = Ringer(context)
+    private val ringback = Ringback()
     private val telecom = TelecomBridge(context, scope)
     private val prefs = context.getSharedPreferences("calls", Context.MODE_PRIVATE)
 
@@ -359,6 +361,15 @@ class CallManager(private val context: Context) : TelecomBridge.Listener {
         _state.value = CallUi.Outgoing(info)
         CallService.promoteToActive(context)
         Log.i(TAG, "calling the agent: ${call.callId}")
+        // Ring back until the agent answers, we hang up, or the call fails (any other state).
+        ringback.start()
+        scope.launch {
+            try {
+                _state.first { it !is CallUi.Outgoing || it.info.callId != info.callId }
+            } finally {
+                ringback.stop()
+            }
+        }
         scope.launch {
             val stillCalling = { isCurrent(info.callId) && _state.value !is CallUi.Ended }
             val added = Graph.settings.useTelecom && telecom.addOutgoing(info.agentName, info.callId, this@CallManager)
@@ -662,6 +673,7 @@ class CallManager(private val context: Context) : TelecomBridge.Listener {
         if (!isCurrent(info.callId) || _state.value is CallUi.Ended) return
         Log.i(TAG, "call ${info.callId} finished: ${context.getString(messageRes)}")
         ringer.stop()
+        ringback.stop()
         timeoutJob?.cancel()
         callJobs.forEach { it.cancel() }
         callJobs.clear()
