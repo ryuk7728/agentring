@@ -757,6 +757,11 @@ def serve(
     model: ModelOpt = None,
     voice: Annotated[Optional[str], typer.Option("--voice", help="--ai: the model's voice (e.g. Charon, marin).")] = None,
     agents_file: AgentsFileOpt = None,
+    answer_delay: Annotated[
+        float,
+        typer.Option("--answer-delay", envvar="AGENTRING_ANSWER_DELAY", min=0,
+                     help="--ai: seconds to let an incoming call ring before answering (default 0)."),
+    ] = 0,
 ) -> None:
     """Run the daemon: keeps a live connection to the relay. With --ai, answers the phone's calls with a voice AI."""
     s = _settings()
@@ -765,15 +770,19 @@ def serve(
     log = logging.getLogger("agentring")
 
     calls: set[asyncio.Task] = set()
+    pending: dict[str, asyncio.Task] = {}
     voice_agent: Any = None
 
     async def answer(e: dict[str, Any], stop: asyncio.Event) -> None:
-        from .voice import accept_incoming
+        from .voice import accept_incoming_after
 
         if calls - {asyncio.current_task()}:
             log.info("already on a call; not answering %s", e["call_id"])
             return
-        accepted = await asyncio.to_thread(accept_incoming, client, e)
+        if answer_delay:
+            log.info("letting %s ring for %.1f s", e["call_id"], answer_delay)
+        accepted = await accept_incoming_after(client, e, answer_delay)
+        pending.pop(e["call_id"], None)
         if not accepted:
             return
         info, join = accepted
@@ -791,7 +800,14 @@ def serve(
             if is_incoming_call(e):
                 t = asyncio.get_running_loop().create_task(answer(e, stop))
                 calls.add(t)
+                pending[e["call_id"]] = t
                 t.add_done_callback(calls.discard)
+                t.add_done_callback(lambda _t, call_id=e["call_id"]: pending.pop(call_id, None))
+        elif e.get("type") in {"call.end", "call.missed", "call.decline"}:
+            t = pending.pop(e.get("call_id"), None)
+            if t is not None:
+                log.info("call %s stopped ringing before the answer delay elapsed", e.get("call_id"))
+                t.cancel()
 
     async def main() -> None:
         nonlocal voice_agent
@@ -805,6 +821,8 @@ def serve(
         log.info("agentring %s serving; relay %s", __version__, s.relay_url)
         try:
             await run_ws(client, s.api_key, store, lambda e: on_event(e, stop), stop=stop)
+            for t in pending.values():
+                t.cancel()
             await asyncio.gather(*calls, return_exceptions=True)
         finally:
             if built is not None:
