@@ -1,0 +1,19 @@
+# Plain HTTP router behind Tailscale Funnel. Funnel owns the public certificate
+# and forwards decrypted HTTPS/WebSocket traffic to this loopback-only listener.
+:80 {
+	header -Server
+
+	# LiveKit's admin API and the relay's webhook remain container-internal.
+	handle /twirp/* {
+		respond 404
+	}
+	handle /v1/livekit/webhook {
+		respond 404
+	}
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+	handle {
+		reverse_proxy relay:8080
+	}
+}
