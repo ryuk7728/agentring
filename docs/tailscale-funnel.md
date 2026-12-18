@@ -46,7 +46,8 @@ tailscale funnel status
 ```
 
 The second command preserves the public client address with PROXY protocol v2.
-`livekit-funnel.yaml` trusts that header only from loopback.
+`livekit-funnel.yaml` trusts that header only from loopback and Docker's private
+bridge range; the published TURN backend remains bound to host loopback.
 
 Verify the public health endpoint from a device outside the tailnet, then run
 `agentring pair` and pair the app with the new HTTPS relay URL. Test messaging,

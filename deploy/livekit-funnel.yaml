@@ -22,6 +22,10 @@ turn:
   proxy_protocol_trusted_cidrs:
     - 127.0.0.0/8
     - ::1/128
+    # Docker's loopback-published port reaches the container through its bridge
+    # gateway, so the trusted PROXY sender appears inside this private range.
+    # The host listener itself remains bound to 127.0.0.1 only.
+    - 172.16.0.0/12
   ttl_seconds: 300
 webhook:
   api_key: REPLACE_WITH_LIVEKIT_API_KEY
