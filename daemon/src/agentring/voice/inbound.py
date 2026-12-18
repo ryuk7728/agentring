@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -32,3 +33,16 @@ def accept_incoming(client: Any, event: dict[str, Any]) -> tuple[Any, dict[str, 
         return None
     call = res.get("call") or {}
     return CallInfo(event["call_id"], event.get("reason") or call.get("reason") or "", "user_to_agent"), res["join"]
+
+
+async def accept_incoming_after(
+    client: Any, event: dict[str, Any], delay_s: float = 0
+) -> tuple[Any, dict[str, Any]] | None:
+    """Wait before accepting an incoming call without blocking the event loop.
+
+    The wait deliberately happens before starting the HTTP request, so cancelling this
+    task while the phone is still ringing guarantees that the call is not accepted.
+    """
+    if delay_s > 0:
+        await asyncio.sleep(delay_s)
+    return await asyncio.to_thread(accept_incoming, client, event)

@@ -21,7 +21,7 @@ _WHERE = {
     "OpenRouterVoice": "openrouter",
     "Phonic": "phonic",
     "PROVIDERS": "providers", "VoiceChoice": "providers", "VoiceConfigError": "providers", "resolve_voice": "providers",
-    "accept_incoming": "inbound", "is_incoming_call": "inbound",
+    "accept_incoming": "inbound", "accept_incoming_after": "inbound", "is_incoming_call": "inbound",
     "CallInfo": "session", "CallResult": "session", "CallSession": "session", "Prompts": "session",
     "VoiceAgent": "session",
     "after_user_speech": "quick",

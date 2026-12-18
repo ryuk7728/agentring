@@ -37,6 +37,8 @@ agentring serve --ai --instructions @prompt.md --mcp http://127.0.0.1:8787/mcp
   `AGENTRING_VOICE_MODEL` / `AGENTRING_VOICE_NAME` set them for the configured provider.
 - `--agents`: an [`agents.yaml`](agents.md#agentsyaml) with your agents (the AI consults them with
   `consult_agent`) and MCP servers. Default `~/.agentring/agents.yaml` if it exists; `none` skips it.
+- `serve --answer-delay SECONDS`: let an incoming call ring before the AI accepts it. Default: 0;
+  `AGENTRING_ANSWER_DELAY` sets it for a long-running daemon.
 - `call --ai --json` prints the whole result (transcript, tool calls, duration).
 
 ## As a library

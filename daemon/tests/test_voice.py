@@ -16,7 +16,8 @@ pytest.importorskip("livekit")
 
 import websockets  # noqa: E402
 
-from agentring.voice import CallInfo, GeminiLive, Tool, ToolCall, VoiceAgent, is_incoming_call, mcp_tools  # noqa: E402
+from agentring.voice import (CallInfo, GeminiLive, Tool, ToolCall, VoiceAgent, accept_incoming_after,
+                             is_incoming_call, mcp_tools)  # noqa: E402
 from agentring.voice.backend import AudioOut, Interrupted, ToolCalls, ToolResult, Transcript, TurnComplete  # noqa: E402
 from agentring.voice.gemini import _clean_schema, parse  # noqa: E402
 from agentring.voice.session import CallSession  # noqa: E402
@@ -360,6 +361,36 @@ def test_is_incoming_call():
     assert not is_incoming_call({**ev, "expires_at": (now - 1) * 1000}, now)
     assert not is_incoming_call({**ev, "direction": "agent_to_user"}, now)
     assert not is_incoming_call({**ev, "type": "call.accept"}, now)
+
+
+def test_incoming_answer_delay_and_cancellation():
+    class Client:
+        def __init__(self):
+            self.accepted = []
+
+        def accept_call(self, call_id):
+            self.accepted.append(call_id)
+            return {"call": {}, "join": {}}
+
+    event = {"type": "call.invite", "direction": "user_to_agent", "call_id": "c",
+             "expires_at": (time.time() + 20) * 1000}
+
+    async def run():
+        client = Client()
+        started = time.monotonic()
+        accepted = await accept_incoming_after(client, event, 0.05)
+        elapsed = time.monotonic() - started
+
+        cancelled = asyncio.create_task(accept_incoming_after(client, {**event, "call_id": "cancelled"}, 60))
+        await asyncio.sleep(0)
+        cancelled.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await cancelled
+        return client, accepted, elapsed
+
+    client, accepted, elapsed = asyncio.run(run())
+    assert accepted is not None and client.accepted == ["c"]
+    assert elapsed >= 0.04
 
 
 def test_consult_agent_through_the_session():
