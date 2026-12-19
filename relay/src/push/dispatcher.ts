@@ -10,6 +10,7 @@ const MAX_EVENT_BYTES = 3000;
 const MESSAGE_TTL_S = 28 * 24 * 3600;
 /** Call state changes only matter while a phone may still be ringing or on the call. */
 const CALL_UPDATE_TTL_S = 30;
+const GEO_ZONES_TTL_S = 7 * 24 * 3600;
 /** "Someone is on the call, you can join": long enough for a phone that was offline; the app re-checks the call. */
 const CALL_JOINABLE_TTL_S = 3600;
 /** iOS shows missed calls from the push itself, so it may arrive late. */
@@ -67,6 +68,12 @@ function ruleFor(event: Event, getCall: CallLookup): PushRule | undefined {
       return getCall(event.call_id)?.direction === "agent_to_user"
         ? { ttlSeconds: CALL_UPDATE_TTL_S, highPriority: true }
         : undefined;
+    // Location reminders: the phone re-fetches its zones (no rush: normal priority), or is asked
+    // for its position once, which someone is waiting for (high priority, short TTL).
+    case "geo.zones":
+      return { ttlSeconds: GEO_ZONES_TTL_S, highPriority: false };
+    case "geo.locate":
+      return { ttlSeconds: Math.max(1, Math.ceil((event.expires_at - Date.now()) / 1000)), highPriority: true };
     default:
       return undefined;
   }

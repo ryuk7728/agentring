@@ -18,6 +18,7 @@ import { ApnsProvider, type ApnsSender } from "./push/apns.js";
 import { FcmProvider } from "./push/fcm.js";
 import type { PushProvider } from "./push/push-provider.js";
 import { Calls, callRoutes, targetsOf } from "./routes/calls.js";
+import { geoRoutes } from "./routes/geo.js";
 import { messageRoutes } from "./routes/messages.js";
 import { pairingRoutes } from "./routes/pairing.js";
 import { systemRoutes } from "./routes/system.js";
@@ -167,6 +168,7 @@ export async function buildApp(cfg: Config, opts: BuildOptions = {}): Promise<Bu
   systemRoutes(app, ctx);
   pairingRoutes(app, ctx);
   messageRoutes(app, ctx);
+  geoRoutes(app, ctx);
   callRoutes(app, ctx, calls);
   calls.resume();
   // Fetch the FCM access token now so the first call's push doesn't wait for it.

@@ -62,6 +62,10 @@ Every event is a flat JSON object:
 | `msg.read` | `msg_id, by` | ✓ | the other side read it |
 | `agent.presence` | `online` | ✗ | daemon WS connected / disconnected (devices only) |
 | `ws.hello` | `relay_id, last_seq, server_ts` | ✗ | first frame on every WebSocket |
+| `geo.zones` | `version` | ✓ | the agent changed the zones (see *Location reminders*) |
+| `geo.transition` | `zone_id, transition, at, via?, device_id` | ✓ | a phone entered / left a zone |
+| `geo.locate` | `request_id, expires_at` | ✓ | the agent asks for the phone's position once |
+| `geo.located` | `request_id, ok` | ✓ | a phone answered (the position is only in the API) |
 
 - `direction`: `agent_to_user` (agent calls phone) or `user_to_agent`.
 - `priority`: `normal` | `urgent`. Urgent = alarm stream + bypass DnD if the
@@ -307,6 +311,26 @@ time). The `Call` object and the `call.invite` event carry `device_ids`.
 A LiveKit `participant_left` for a phone's older session (e.g. kicked by its
 own rejoin with the same identity) does not take it off the call: the relay
 compares the session's join time with the phone's latest join.
+
+### Location reminders (geo)
+
+"Call me when I reach the gym" / "…as I leave home". The agent owns the reminders; the phone only
+watches places and says when it crossed one. Positions never enter the event log.
+
+```
+agent:  PUT /v1/geo/zones {zones:[{zone_id, name, lat, lng, radius_m, exit_radius_m?, triggers, wifi_bssids?}]}
+relay:  store (own table), event geo.zones {version} → WS + FCM (normal priority)
+app:    GET /v1/geo/zones → watch them (location service; leaving a zone with wifi_bssids is
+        detected when that Wi-Fi drops, confirmed by a position fix)
+app:    POST /v1/geo/transitions {zone_id, transition: enter|exit, at, via}  (device)
+relay:  event geo.transition {zone_id, transition, at, via, device_id} → agent
+```
+
+"Remember this spot as the gym": `POST /v1/geo/locate` (agent) → `geo.locate {request_id,
+expires_at}` (FCM high priority) → the first phone answers `POST /v1/geo/locate/{id}` with
+`{lat, lng, accuracy_m, at, wifi_bssid?, wifi_ssid?}` or `{error}` → `geo.located {request_id, ok}`
+→ the agent reads the answer with `GET /v1/geo/locate/{id}`. Answers are deleted after 10 min.
+iPhones get no geo pushes.
 
 ### LiveKit
 

@@ -84,6 +84,17 @@ const MIGRATIONS: string[] = [
   ALTER TABLE devices ADD COLUMN voip_token TEXT;
   ALTER TABLE devices ADD COLUMN apns_env TEXT;
   `,
+  `
+  -- Location reminders (geo): the zones the phones watch (one JSON row) and one-off locate requests.
+  CREATE TABLE geo_zones (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL, version INTEGER NOT NULL);
+  CREATE TABLE geo_locates (
+    request_id TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    answer TEXT,
+    device_id TEXT
+  );
+  `,
 ];
 
 export type Db = DatabaseSync;

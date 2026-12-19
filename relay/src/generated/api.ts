@@ -468,6 +468,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/geo/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The places the phone watches for the agent (location reminders).
+         * @description Phones fetch this on start and after a `geo.zones` event, and watch every zone in it.
+         *     Coordinates live only here (never in events), so the event log holds no locations.
+         */
+        get: operations["getZones"];
+        /** Replace the zones (agent only). Emits `geo.zones` when they changed. */
+        put: operations["putZones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/geo/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The phone entered or left a zone (device only). Emits `geo.transition`.
+         * @description Carries the zone id only, never the phone's position.
+         */
+        post: operations["postTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/geo/locate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the phones for their position once (agent only). Emits `geo.locate`.
+         * @description For "remember this spot as the gym". The first phone to answer wins. The answer is
+         *     kept for `LOCATE_TTL_S` (10 min) and read with `GET /v1/geo/locate/{request_id}`;
+         *     the event log only records that it was answered (`geo.located`), not where.
+         */
+        post: operations["requestLocate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/geo/locate/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: components["schemas"]["LocateId"];
+            };
+            cookie?: never;
+        };
+        /** The answer to a locate request (agent only). */
+        get: operations["getLocate"];
+        put?: never;
+        /** Answer a locate request with this phone's position, or why it can't (device only). */
+        post: operations["answerLocate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -794,7 +878,7 @@ export interface components {
             /** @description Position in the relay event log. Absent on ephemeral events. */
             seq?: number;
         };
-        Event: components["schemas"]["CallInviteEvent"] | components["schemas"]["CallRingingEvent"] | components["schemas"]["CallAcceptEvent"] | components["schemas"]["CallDeclineEvent"] | components["schemas"]["CallEndEvent"] | components["schemas"]["CallMissedEvent"] | components["schemas"]["MsgNewEvent"] | components["schemas"]["MsgReadEvent"] | components["schemas"]["AgentPresenceEvent"] | components["schemas"]["WsHelloEvent"];
+        Event: components["schemas"]["CallInviteEvent"] | components["schemas"]["CallRingingEvent"] | components["schemas"]["CallAcceptEvent"] | components["schemas"]["CallDeclineEvent"] | components["schemas"]["CallEndEvent"] | components["schemas"]["CallMissedEvent"] | components["schemas"]["MsgNewEvent"] | components["schemas"]["MsgReadEvent"] | components["schemas"]["AgentPresenceEvent"] | components["schemas"]["WsHelloEvent"] | components["schemas"]["GeoZonesEvent"] | components["schemas"]["GeoTransitionEvent"] | components["schemas"]["GeoLocateEvent"] | components["schemas"]["GeoLocatedEvent"];
         /**
          * @example {
          *       "type": "call.invite",
@@ -966,6 +1050,128 @@ export interface components {
              * @enum {string}
              */
             type: "ws.hello";
+        };
+        /** @description The zones changed; phones re-fetch `GET /v1/geo/zones`. Pushed at normal priority. */
+        GeoZonesEvent: components["schemas"]["EventBase"] & {
+            /** @constant */
+            type: "geo.zones";
+            version: number;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "geo.zones";
+        };
+        GeoTransitionEvent: components["schemas"]["EventBase"] & {
+            /** @constant */
+            type: "geo.transition";
+            zone_id: components["schemas"]["ZoneId"];
+            transition: components["schemas"]["Transition"];
+            /** @description When the phone detected it. */
+            at: components["schemas"]["Timestamp"];
+            via?: components["schemas"]["TransitionVia"];
+            device_id: components["schemas"]["DeviceId"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "geo.transition";
+        };
+        /** @description The agent wants this phone's position once. Pushed at high priority. */
+        GeoLocateEvent: components["schemas"]["EventBase"] & {
+            /** @constant */
+            type: "geo.locate";
+            request_id: components["schemas"]["LocateId"];
+            expires_at: components["schemas"]["Timestamp"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "geo.locate";
+        };
+        /** @description A locate request was answered (the position is only in `GET /v1/geo/locate/{id}`). */
+        GeoLocatedEvent: components["schemas"]["EventBase"] & {
+            /** @constant */
+            type: "geo.located";
+            request_id: components["schemas"]["LocateId"];
+            ok: boolean;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "geo.located";
+        };
+        ZoneId: string;
+        LocateId: string;
+        /** @enum {string} */
+        Transition: "enter" | "exit";
+        /**
+         * @description What detected it; `wifi` = the zone's Wi-Fi dropped (and a position fix agreed).
+         * @enum {string}
+         */
+        TransitionVia: "gps" | "wifi";
+        Zone: {
+            zone_id: components["schemas"]["ZoneId"];
+            name: string;
+            lat: number;
+            lng: number;
+            /** @description Inside = within this distance. Arrival (`enter`) fires on crossing it. */
+            radius_m: number;
+            /**
+             * @description Leaving (`exit`) fires beyond this distance (default `radius_m`). Smaller than
+             *     `radius_m` for "call me as I step out" on a zone watched for leaving only.
+             */
+            exit_radius_m?: number;
+            triggers: components["schemas"]["Transition"][];
+            /**
+             * @description Access points of the place's Wi-Fi. When the phone loses them, leaving is detected at
+             *     once (confirmed by a position fix), instead of waiting for GPS to cross `exit_radius_m`.
+             */
+            wifi_bssids?: string[];
+        };
+        ZoneList: {
+            zones: components["schemas"]["Zone"][];
+            /** @description Bumped on every change; 0 = never set. */
+            version: number;
+        };
+        PutZonesRequest: {
+            zones: components["schemas"]["Zone"][];
+        };
+        TransitionRequest: {
+            zone_id: components["schemas"]["ZoneId"];
+            transition: components["schemas"]["Transition"];
+            at: components["schemas"]["Timestamp"];
+            via?: components["schemas"]["TransitionVia"];
+        };
+        /** @description Either a position or an `error` (`no_permission`, `location_off`, `timeout`). */
+        LocateAnswer: {
+            lat?: number;
+            lng?: number;
+            accuracy_m?: number;
+            at?: components["schemas"]["Timestamp"];
+            /** @description The Wi-Fi access point the phone is on, if any (lower-case hex). */
+            wifi_bssid?: string;
+            wifi_ssid?: string;
+            error?: string;
+        };
+        LocateResult: {
+            request_id: components["schemas"]["LocateId"];
+            /** @enum {string} */
+            state: "pending" | "done" | "failed";
+            /** @description Unanswered by then = failed (`timeout`); the answer is deleted then too. */
+            expires_at: components["schemas"]["Timestamp"];
+            lat?: number;
+            lng?: number;
+            accuracy_m?: number;
+            at?: components["schemas"]["Timestamp"];
+            wifi_bssid?: string;
+            wifi_ssid?: string;
+            error?: string;
+            device_id?: components["schemas"]["DeviceId"];
         };
         /**
          * @description The FCM `data` map (all values are strings). `event` is the compact JSON
@@ -1704,6 +1910,155 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutZonesRequest"];
+            };
+        };
+        responses: {
+            /** @description The zones now in effect. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestLocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requested. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getLocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: components["schemas"]["LocateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending, answered or failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    answerLocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: components["schemas"]["LocateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocateAnswer"];
+            };
+        };
+        responses: {
+            /** @description Recorded (later answers to the same request are ignored). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
