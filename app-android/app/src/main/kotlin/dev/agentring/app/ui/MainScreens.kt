@@ -214,6 +214,8 @@ private fun HomeScreen(pairing: Pairing) {
                 StatusRow(stringResource(R.string.status_push), pushText, pushColor, "push_status")
             }
         }
+
+        LocationRemindersCard(pairing.agentName)
     }
 }
 

@@ -53,6 +53,14 @@ object PushHandler {
                 Graph.calls.onCallEvent(event)
                 Outcome.Applied
             }
+            is Event.GeoZones -> {
+                Graph.geo.refresh()
+                Outcome.Applied
+            }
+            is Event.GeoLocate -> {
+                Graph.geo.onLocate(event)
+                Outcome.Applied
+            }
             else -> {
                 Graph.messages.apply(event, advanceSeq = false, generation = generation)
                 Outcome.Applied

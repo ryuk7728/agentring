@@ -202,4 +202,24 @@
     <string name="voice_sample_play">Listen to %1$s</string>
     <string name="voice_sample_stop">Stop listening to %1$s</string>
     <string name="voice_sample_error">Couldn\'t play the sample</string>
+    <!-- Location reminders -->
+    <string name="channel_location">Location reminders</string>
+    <string name="geo_title">Location reminders</string>
+    <string name="geo_why">%1$s can call you when you arrive at or leave a place (“call me when I reach the gym”). Allow location to use it.</string>
+    <string name="geo_allow">Allow location</string>
+    <string name="geo_background_why">To notice arrivals with the app closed, set location to “Allow all the time”.</string>
+    <string name="geo_allow_always">Allow all the time</string>
+    <string name="geo_none">No location reminders yet. On a call, say “call me when I reach the gym”.</string>
+    <string name="geo_arrive">when you arrive</string>
+    <string name="geo_leave">when you leave</string>
+    <string name="geo_arrive_leave">when you arrive or leave</string>
+    <string name="geo_notification_title">Location reminders on</string>
+    <plurals name="geo_watching">
+        <item quantity="one">Watching %d place</item>
+        <item quantity="other">Watching %d places</item>
+    </plurals>
+    <plurals name="geo_notification_text">
+        <item quantity="one">Watching %d place for your reminders</item>
+        <item quantity="other">Watching %d places for your reminders</item>
+    </plurals>
 </resources>

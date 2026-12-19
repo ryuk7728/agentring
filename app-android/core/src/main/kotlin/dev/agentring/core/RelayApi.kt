@@ -118,6 +118,19 @@ class RelayApi(
 
     fun endCall(callId: String): Call = call("POST", "/v1/calls/$callId/end", EMPTY, Call.serializer())
 
+    /** The zones to watch for location reminders. */
+    fun getZones(): ZoneList = call("GET", "/v1/geo/zones", null, ZoneList.serializer())
+
+    /** This phone crossed a zone; 404 `not_found` if the agent removed it meanwhile (re-fetch). */
+    fun postTransition(t: TransitionBody) {
+        call<Unit>("POST", "/v1/geo/transitions", body(TransitionBody.serializer(), t), null)
+    }
+
+    /** Answers the agent's `geo.locate` with this phone's position (or an error). */
+    fun answerLocate(requestId: String, answer: LocateAnswer) {
+        call<Unit>("POST", "/v1/geo/locate/$requestId", body(LocateAnswer.serializer(), answer), null)
+    }
+
     fun webSocketRequest(afterSeq: Long): Request {
         val url = "${baseUrl.trimEnd('/')}/v1/ws".toHttpUrl().newBuilder()
             .addQueryParameter("after_seq", afterSeq.toString())

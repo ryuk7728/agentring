@@ -198,6 +198,53 @@ data class ApiErrorBody(val error: Detail) {
     data class Detail(val code: String, val message: String)
 }
 
+/** A place the phone watches for the agent's location reminders (`GET /v1/geo/zones`). */
+@Serializable
+data class Zone(
+    @SerialName("zone_id") val zoneId: String,
+    val name: String,
+    val lat: Double,
+    val lng: Double,
+    @SerialName("radius_m") val radiusM: Double,
+    @SerialName("exit_radius_m") val exitRadiusM: Double? = null,
+    /** `enter` and/or `exit`. */
+    val triggers: List<String>,
+    /** Lower-case BSSIDs of the place's Wi-Fi: losing them means leaving (confirmed by a fix). */
+    @SerialName("wifi_bssids") val wifiBssids: List<String>? = null,
+) {
+    val onEnter: Boolean get() = TRANSITION_ENTER in triggers
+    val onExit: Boolean get() = TRANSITION_EXIT in triggers
+
+    companion object {
+        const val TRANSITION_ENTER = "enter"
+        const val TRANSITION_EXIT = "exit"
+    }
+}
+
+@Serializable
+data class ZoneList(val zones: List<Zone>, val version: Long)
+
+/** Body of `POST /v1/geo/transitions`. */
+@Serializable
+data class TransitionBody(
+    @SerialName("zone_id") val zoneId: String,
+    val transition: String,
+    val at: Long,
+    val via: String? = null,
+)
+
+/** Body of `POST /v1/geo/locate/{id}`: a position, or an [error] (`no_permission`, `location_off`, `timeout`). */
+@Serializable
+data class LocateAnswer(
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @SerialName("accuracy_m") val accuracyM: Double? = null,
+    val at: Long? = null,
+    @SerialName("wifi_bssid") val wifiBssid: String? = null,
+    @SerialName("wifi_ssid") val wifiSsid: String? = null,
+    val error: String? = null,
+)
+
 /** Relay events. Unknown types decode to [Event.Unknown] so old apps keep working. */
 sealed interface Event {
     val type: String
@@ -280,6 +327,39 @@ sealed interface Event {
         @SerialName("server_ts") val serverTs: Long,
     ) : Event
 
+    /** The agent changed the zones: re-fetch `GET /v1/geo/zones`. */
+    @Serializable
+    data class GeoZones(
+        override val type: String, override val id: String, override val ts: Long, override val seq: Long? = null,
+        val version: Long,
+    ) : Event
+
+    /** A phone entered / left a zone (for the agent; phones ignore it). */
+    @Serializable
+    data class GeoTransition(
+        override val type: String, override val id: String, override val ts: Long, override val seq: Long? = null,
+        @SerialName("zone_id") val zoneId: String,
+        val transition: String,
+        val at: Long,
+        val via: String? = null,
+        @SerialName("device_id") val deviceId: String,
+    ) : Event
+
+    /** The agent wants this phone's position once. */
+    @Serializable
+    data class GeoLocate(
+        override val type: String, override val id: String, override val ts: Long, override val seq: Long? = null,
+        @SerialName("request_id") val requestId: String,
+        @SerialName("expires_at") val expiresAt: Long,
+    ) : Event
+
+    @Serializable
+    data class GeoLocated(
+        override val type: String, override val id: String, override val ts: Long, override val seq: Long? = null,
+        @SerialName("request_id") val requestId: String,
+        val ok: Boolean,
+    ) : Event
+
     data class Unknown(
         override val type: String, override val id: String, override val ts: Long, override val seq: Long?,
         val raw: JsonObject,
@@ -301,6 +381,10 @@ sealed interface Event {
                 "msg.read" -> j.decodeFromJsonElement(MsgRead.serializer(), obj)
                 "agent.presence" -> j.decodeFromJsonElement(AgentPresence.serializer(), obj)
                 "ws.hello" -> j.decodeFromJsonElement(WsHello.serializer(), obj)
+                "geo.zones" -> j.decodeFromJsonElement(GeoZones.serializer(), obj)
+                "geo.transition" -> j.decodeFromJsonElement(GeoTransition.serializer(), obj)
+                "geo.locate" -> j.decodeFromJsonElement(GeoLocate.serializer(), obj)
+                "geo.located" -> j.decodeFromJsonElement(GeoLocated.serializer(), obj)
                 else -> Unknown(
                     type = type,
                     id = obj["id"]?.jsonPrimitive?.content ?: "",

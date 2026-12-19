@@ -195,4 +195,24 @@
     <string name="voice_sample_play">Escuchar a %1$s</string>
     <string name="voice_sample_stop">Dejar de escuchar a %1$s</string>
     <string name="voice_sample_error">No se ha podido reproducir la muestra</string>
+    <!-- Location reminders -->
+    <string name="channel_location">Recordatorios por ubicación</string>
+    <string name="geo_title">Recordatorios por ubicación</string>
+    <string name="geo_why">%1$s puede llamarte al llegar a un sitio o al salir de él (“llámame cuando llegue al gimnasio”). Permite la ubicación para usarlo.</string>
+    <string name="geo_allow">Permitir ubicación</string>
+    <string name="geo_background_why">Para notar que llegas con la app cerrada, pon la ubicación en “Permitir siempre”.</string>
+    <string name="geo_allow_always">Permitir siempre</string>
+    <string name="geo_none">Aún no hay recordatorios por ubicación. En una llamada, di “llámame cuando llegue al gimnasio”.</string>
+    <string name="geo_arrive">al llegar</string>
+    <string name="geo_leave">al salir</string>
+    <string name="geo_arrive_leave">al llegar o al salir</string>
+    <string name="geo_notification_title">Recordatorios por ubicación activos</string>
+    <plurals name="geo_watching">
+        <item quantity="one">Vigilando %d sitio</item>
+        <item quantity="other">Vigilando %d sitios</item>
+    </plurals>
+    <plurals name="geo_notification_text">
+        <item quantity="one">Vigilando %d sitio para tus recordatorios</item>
+        <item quantity="other">Vigilando %d sitios para tus recordatorios</item>
+    </plurals>
 </resources>

@@ -7,6 +7,7 @@ import dev.agentring.app.data.AppSettings
 import dev.agentring.app.data.MessageRepository
 import dev.agentring.app.data.Pairing
 import dev.agentring.app.data.PairingStore
+import dev.agentring.app.geo.GeoController
 import dev.agentring.app.net.ConnectionManager
 import dev.agentring.app.notify.Notifications
 import dev.agentring.app.push.PushRegistrar
@@ -31,6 +32,7 @@ object Graph {
     val connection: ConnectionManager by lazy { ConnectionManager() }
     val settings: AppSettings by lazy { AppSettings(app) }
     val calls: CallManager by lazy { CallManager(app) }
+    val geo: GeoController by lazy { GeoController(app) }
 
     val userAgent: String get() = "agentring-android/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})"
 
@@ -68,6 +70,7 @@ object Graph {
         connection.clearStatus()
         connection.reconnect()
         appScope.launch(Dispatchers.IO) { push.ensureRegistered() }
+        geo.refresh()
         return p
     }
 
@@ -80,5 +83,6 @@ object Graph {
         calls.onActiveCall(null)
         connection.clearStatus()
         push.reset()
+        geo.clear()
     }
 }

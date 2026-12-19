@@ -43,6 +43,7 @@ class ConnectionManager : DefaultLifecycleObserver {
     override fun onStart(owner: LifecycleOwner) {
         synchronized(this) { foreground = true }
         connect()
+        if (Graph.pairing.current != null) Graph.geo.refresh() // zones may have changed while closed
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -68,6 +69,8 @@ class ConnectionManager : DefaultLifecycleObserver {
                     // The socket may replay an old invite: check it's still ringing first.
                     is Event.CallInvite -> Graph.calls.onInvite(event, verifyFirst = true)
                     is Event.CallAnswer, is Event.CallEnd, is Event.CallMissed -> Graph.calls.onCallEvent(event)
+                    is Event.GeoZones -> Graph.geo.refresh()
+                    is Event.GeoLocate -> Graph.geo.onLocate(event)
                     else -> Unit
                 }
                 // Call time left changes once a call is over (also one on another phone).

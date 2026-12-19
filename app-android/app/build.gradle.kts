@@ -135,6 +135,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.play.services.location)
     implementation(libs.livekit.android)
     implementation(libs.androidx.core.telecom)
     implementation(libs.androidx.car.app)
